@@ -3,7 +3,9 @@ const { createHash, randomBytes } = require('node:crypto')
 const { DatabaseSync } = require('node:sqlite')
 
 const appId = 'tt39f04f4da6c20d2b01'
-const { DOUYIN_APP_SECRET, MERIT_DB, PORT = 8080 } = process.env
+const { DOUYIN_APP_SECRET, MERIT_DB, PORT = 8000 } = process.env
+const port = Number(PORT)
+if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid PORT')
 if (!DOUYIN_APP_SECRET || !MERIT_DB) throw new Error('Set DOUYIN_APP_SECRET and MERIT_DB')
 
 const db = new DatabaseSync(MERIT_DB)
@@ -132,4 +134,6 @@ http.createServer((req, res) => {
     res.end(JSON.stringify(data))
   }
   route(req, send).catch(error => send(error.status || 500, { error: 'request_failed' }))
-}).listen(Number(PORT), '0.0.0.0')
+}).listen(port, '0.0.0.0', () => {
+  console.log('Merit API listening on 0.0.0.0:' + port)
+})
