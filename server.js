@@ -48,12 +48,18 @@ async function route(req, send) {
     const result = await fetch('https://developer.toutiao.com/api/apps/v2/jscode2session', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ appid: appId, secret: DOUYIN_APP_SECRET, code }),
+      body: JSON.stringify({ appid: appId, secret: DOUYIN_APP_SECRET.trim(), code }),
       signal: AbortSignal.timeout(8000)
     })
-    if (!result.ok) return send(502, { error: 'douyin_unavailable' })
-    const { err_no, data } = await result.json()
-    if (err_no !== 0 || !data?.openid) return send(401, { error: 'douyin_login_failed' })
+    const response = await result.json().catch(() => null)
+    const rawCode = response?.err_no ?? response?.error
+    const errorCode = /^-?\d{1,12}$/.test(String(rawCode)) ? Number(rawCode) : null
+    const data = response?.data
+    const openid = data?.openid
+    if (!result.ok || errorCode !== 0 || typeof openid !== 'string' || !openid.trim()) {
+      console.warn('Douyin login rejected', { status: result.status, errorCode, hasOpenId: Boolean(openid) })
+      return send(result.ok ? 401 : 502, { error: 'douyin_login_failed', douyin_error_code: errorCode })
+    }
     const token = randomBytes(32).toString('hex')
     db.prepare('DELETE FROM sessions WHERE expires <= ?').run(Date.now())
     db.prepare('INSERT OR IGNORE INTO users (id) VALUES (?)').run(data.openid)
